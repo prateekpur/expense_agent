@@ -10,22 +10,21 @@ def test_update_expenses():
     exp.amount_cents = 8300
     expense_service.execute_update_query(exp=exp)
     exp_updated = expense_service.get_single_expense(exp.id)
+    expenses_equal(exp, exp_updated)
+
+def expenses_equal(exp, exp_updated):
     assert exp_updated is not None
     assert exp_updated.id == exp.id
     assert exp_updated.amount_cents == exp.amount_cents
     assert exp_updated.category == exp.category
     assert exp_updated.description == exp.description
 
-
 def test_add_expenses():
     exp = Expense(amount_cents=8200, category="test", description="test1", expense_date=date.today());
     expense_service.add_expense(exp);
     exp_added = expense_service.get_single_expense(exp.id)
     assert exp_added is not None
-    assert exp_added.id == exp.id
-    assert exp_added.amount_cents == exp.amount_cents
-    assert exp_added.category == exp.category
-    assert exp_added.description == exp.description
+    expenses_equal(exp, exp_added)
 
 def test_delete_expenses():
     exp = Expense(amount_cents=8200, category="test", description="test1", expense_date=date.today());
