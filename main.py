@@ -7,9 +7,7 @@ from datetime import date
 Base.metadata.create_all(bind=engine)
 
 def main():
-    exp = Expense(amount_cents=8000, category="test", description="test1", expense_date=date.today());
-    #expense_service.add_expense(exp);
-    expense_service.list_expense();
+    print("Begin")
 
 if __name__ == "__main__":
     main()
