@@ -52,7 +52,7 @@ def test_add_expenses():
     exp_added = expense_service.get_single_expense(exp.id)
     assert exp_added is not None
     expenses_equal(exp, exp_added)
-    exp = Expense(amount_cents=8200, category="test", description="test1", expense_date=date(2026, 11, 26));
+    exp = Expense(amount_cents=8300, category="test2", description="test1", expense_date=date(2026, 11, 26));
     expense_service.add_expense(exp);
     exp = Expense(amount_cents=8200, category="test", description="test1", expense_date=date(2026, 11, 22));
     expense_service.add_expense(exp);
@@ -86,3 +86,6 @@ def test_group_by_category():
     results = expense_service.group_by_category()
     category_totals = dict(results)
     assert category_totals[category] == 3000
+
+def test_total_expenses():
+    print (f"Total Expenses : ", expense_service.get_total_expenses())

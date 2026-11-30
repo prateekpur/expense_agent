@@ -54,5 +54,5 @@ class Expense(Base):
             f"amount_cents={self.amount_cents}, "
             f"category='{self.category}', "
             f"description='{self.description}', "
-            f"expense_date={self.expense_date})"
+            f"expense_date={self.expense_date})\n"
         )

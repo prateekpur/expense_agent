@@ -74,4 +74,14 @@ def group_by_category():
     with SessionLocal() as session:
         stmt = (select (Expense.category, func.sum(Expense.amount_cents).label("Total")).group_by(Expense.category))
         results = session.execute(stmt).all()
-        return results
+        return results    
+
+def get_largest_expense():
+    with SessionLocal() as session:
+        expense = (
+            session.query(Expense)
+            .order_by(Expense.amount_cents.desc())
+            .first()
+        )
+
+        return expense
