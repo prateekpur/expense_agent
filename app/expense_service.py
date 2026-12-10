@@ -23,13 +23,15 @@ def execute_update_query(exp: Expense):
             updated_exp.amount_cents = exp.amount_cents
             updated_exp.expense_date = exp.expense_date
             session.commit()
+            return True
 
-def execute_delete_query(exp: Expense):
+def execute_delete_query(exp_id: int):
     with SessionLocal() as session:
-        updated_exp = session.get(Expense, exp.id)
+        updated_exp = session.get(Expense, exp_id)
         if updated_exp:
             session.delete(updated_exp)
             session.commit()
+            return True
 
 def execute_read_query_alchemy() -> list[Expense]:
     with SessionLocal() as session:

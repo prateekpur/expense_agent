@@ -53,23 +53,19 @@ def get_expenses_by_date_range(start: str, end: str) -> str:
 
 def parse_string_to_date(date_str: str) -> date:
     clean_str = date_str.strip()
-    #%Y-%m-%d
     try:
         return datetime.strptime(clean_str, "%Y-%m-%d").date()
     except ValueError:
         pass
-
     try:
         return datetime.strptime(clean_str, "%m-%d-%Y").date()
     except ValueError:
         pass
-        
     try:
         current_year = datetime.now().year
         return datetime.strptime(f"{clean_str} {current_year}", "%B %d %Y").date()
     except ValueError:
         pass
-
     try:
         return datetime.strptime(f"{clean_str}", "%B %d %Y").date()
     except ValueError:
@@ -107,4 +103,30 @@ def get_largest_expense() -> str:
         return "No expenses found in the database."    
     return f"{expense.id} | {expense.amount_cents / 100:.2f} | {expense.category} | {expense.description} | {expense.expense_date} \n"    
 
+@tool
+def add_expense(amount: float, category: str, description: str, expense_date: str) -> str:
+    """Add a new expense to the database."""
+    if amount <= 0:
+        return "Invalid amount"
+    expense_d = parse_string_to_date(expense_date)
+    exp = Expense(amount_cents=amount*100, category=category, description=description, expense_date=expense_d);
+    expense_service.add_expense(exp)
+    return f"{exp.amount_cents / 100:.2f} | {exp.category} | {exp.description} | {exp.expense_date} \n" 
 
+@tool
+def update_expense(exp_id:int, amount: float, category: str, description: str, expense_date: str) -> str:
+    """Update an expense to the database."""
+    if amount <= 0:
+        return "Invalid amount"
+    expense_d = parse_string_to_date(expense_date)
+    exp = Expense(id=exp_id, amount_cents=amount*100, category=category, description=description, expense_date=expense_d);
+    expense_service.execute_update_query(exp)
+    return f"{exp.amount_cents / 100:.2f} | {exp.category} | {exp.description} | {exp.expense_date} \n" 
+
+@tool
+def delete_expense(exp_id:int) -> str:
+    """Update an expense to the database."""
+    deleted = expense_service.execute_delete_query(exp_id)
+    if not deleted:
+        return f"Expense ID {exp_id} not found."
+    return f"Expense ID {exp_id} successfully deleted."
