@@ -122,36 +122,56 @@ def get_monthly_category_totals(month: int, year: int):
 def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -> str :
     month1_cat = get_monthly_category_totals(month1, year1)
     month2_cat = get_monthly_category_totals(month2, year2)
-    #Total spending:
-#October: $164.00
-#November: $2,009.00
-#Increase: $1,845.00 (1,125%)
+    month1_dict = {
+        category: amount
+        for category, amount, count in month1_cat
+    }
+
+    month2_dict = {
+        category: amount
+        for category, amount, count in month2_cat
+    }
+
+    all_categories = set(month1_dict) | set(month2_dict)
+    #print(all_categories)
     total_mth1 = 0.0
     total_mth2 = 0.0
     for category_name, amount, num_records in month1_cat:
         total_mth1 = total_mth1 + amount
     for category_name, amount, num_records in month2_cat:
         total_mth2 = total_mth2 + amount
-    category_comparisons = ""
-    for category_name, amount, num_records in month2_cat:
-    #    print(f"{category_name}: {amount} ({num_records})")
-        #total_mth2 = total_mth2 + amount
-        match = next((row for row in month1_cat if category_name in row), None)
-        #print(f"Match : ", match)
-        if (match is not None):
-            percent = (amount - match[1]) / match[1] * 100
-            str = f", Category : {category_name} : , Change :  {percent}"
-            #print(str)
-            category_comparisons = category_comparisons +  f", Category : {category_name} : , Change :  {percent}\n"
-        else :
-                str = (f"{category_name}: New category")
-                category_comparisons = category_comparisons +  (f"{category_name}: New category\n")
+    category_comparisons = []
+    for category_name in all_categories:
+        old_amt = month1_dict.get(category_name, 0)
+        new_amt = month2_dict.get(category_name, 0)
+        if old_amt == 0 and new_amt > 0:
+            category_comparisons.append(
+            f"{category_name}: New category "
+            f"(${new_amt / 100:.2f})"
+        )
+        elif old_amt > 0 and new_amt == 0:
+            category_comparisons.append(
+                f"{category_name}: No spending in Month 2 "
+                f"(previously ${old_amt / 100:.2f})"
+            )
+        else:
+            percentage = ((new_amt - old_amt) / old_amt) * 100
+            category_comparisons.append(f"{category_name}: " f"${old_amt / 100:.2f} -> " f"${new_amt / 100:.2f} " f"({percentage:+.2f}%)")
 
+    overall_change = (
+        ((total_mth2 - total_mth1) / total_mth1) * 100
+        if total_mth1 > 0 else None
+    )    
+    overall_text = (
+        f"Overall Change: {overall_change:+.2f}%"
+        if overall_change is not None
+        else "Overall Change: Not available (Month 1 has no spending)"
+    )
     
     return (
         f"Month 1 Total: ${total_mth1 / 100:.2f}\n"
         f"Month 2 Total: ${total_mth2 / 100:.2f}\n"
-        + (category_comparisons)
+        f"{overall_text}\n\n"
+        "Category Comparisons:\n"
+        + "\n".join(category_comparisons)
     )
-
-
