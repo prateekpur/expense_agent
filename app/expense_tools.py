@@ -164,5 +164,13 @@ def get_monthly_category_totals(month: int, year: int):
 
 @tool
 def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -> str:
-    """compare a category across multiple months"""
+    """Compare total expenses and category-wise spending between
+    two specified months.
+
+    Use this tool whenever the user asks to:
+    - Compare two months.
+    - Identify categories with the highest increase or decrease.
+    - Find new or discontinued spending categories.
+    - Calculate month-over-month percentage changes.
+    """
     return expense_service.compare_monthly_expenses(month1, year1, month2, year2)

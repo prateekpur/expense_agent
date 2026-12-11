@@ -122,20 +122,36 @@ def get_monthly_category_totals(month: int, year: int):
 def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -> str :
     month1_cat = get_monthly_category_totals(month1, year1)
     month2_cat = get_monthly_category_totals(month2, year2)
-    #print("Month 1")
-    #for category_name, amount, num_records in month1_cat:
-    #    print(f"{category_name}: {amount} ({num_records})")
-
-    #print("Month 2")
+    #Total spending:
+#October: $164.00
+#November: $2,009.00
+#Increase: $1,845.00 (1,125%)
+    total_mth1 = 0.0
+    total_mth2 = 0.0
+    for category_name, amount, num_records in month1_cat:
+        total_mth1 = total_mth1 + amount
+    for category_name, amount, num_records in month2_cat:
+        total_mth2 = total_mth2 + amount
+    category_comparisons = ""
     for category_name, amount, num_records in month2_cat:
     #    print(f"{category_name}: {amount} ({num_records})")
+        #total_mth2 = total_mth2 + amount
         match = next((row for row in month1_cat if category_name in row), None)
         #print(f"Match : ", match)
         if (match is not None):
             percent = (amount - match[1]) / match[1] * 100
-            return f", {match} : , {percent}"
+            str = f", Category : {category_name} : , Change :  {percent}"
+            #print(str)
+            category_comparisons = category_comparisons +  f", Category : {category_name} : , Change :  {percent}\n"
         else :
-                return (f"{category_name}: New category")
+                str = (f"{category_name}: New category")
+                category_comparisons = category_comparisons +  (f"{category_name}: New category\n")
 
     
-    return ""
+    return (
+        f"Month 1 Total: ${total_mth1 / 100:.2f}\n"
+        f"Month 2 Total: ${total_mth2 / 100:.2f}\n"
+        + (category_comparisons)
+    )
+
+

@@ -39,5 +39,12 @@ while True:
             {"role": "user", "content": query}
         ]
     }, config=config)
+    for message in result["messages"]:
+        print("\nMessage:", type(message).__name__)
+        if hasattr(message, "tool_calls") and message.tool_calls:
+            print("Tool calls:", message.tool_calls)
+        if isinstance(message, ToolMessage):
+            print("Tool result:", message.content)
+
     print(result["messages"][-1].content)
     #print("\nAssistant:" , result.values)
