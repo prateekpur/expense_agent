@@ -119,23 +119,23 @@ def get_monthly_category_totals(month: int, year: int):
         )
         return session.execute(stmt).all()
 
-def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int):
+def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -> str :
     month1_cat = get_monthly_category_totals(month1, year1)
     month2_cat = get_monthly_category_totals(month2, year2)
-    print("Month 1")
-    for category_name, amount, num_records in month1_cat:
-        print(f"{category_name}: {amount} ({num_records})")
+    #print("Month 1")
+    #for category_name, amount, num_records in month1_cat:
+    #    print(f"{category_name}: {amount} ({num_records})")
 
-    print("Month 2")
+    #print("Month 2")
     for category_name, amount, num_records in month2_cat:
-        print(f"{category_name}: {amount} ({num_records})")
+    #    print(f"{category_name}: {amount} ({num_records})")
         match = next((row for row in month1_cat if category_name in row), None)
-        print(f"Match : ", match)
+        #print(f"Match : ", match)
         if (match is not None):
             percent = (amount - match[1]) / match[1] * 100
-            print(f"Percent", percent)
+            return f", {match} : , {percent}"
         else :
-                print(f"{category_name}: New category")
+                return (f"{category_name}: New category")
 
     
     return ""

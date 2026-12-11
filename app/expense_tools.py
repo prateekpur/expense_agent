@@ -161,3 +161,7 @@ def get_monthly_category_totals(month: int, year: int):
     for category, amount ,test in all_expenses:
         total = total + amount
     return f"Expense Details :\n  {all_expenses} \n Total Expenses : ${total / 100:.2f}. \n  Number of Records : {len(all_expenses)}"
+
+@tool
+def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -> str:
+    return expense_service.compare_monthly_expenses(month1, year1, month2, year2)
