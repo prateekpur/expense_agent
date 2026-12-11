@@ -5,7 +5,7 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain.chat_models import init_chat_model
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
 from app.expense_tools import get_total_expenses, get_total_expenses_by_category, get_expenses_by_date_range, list_all_expenses 
-from app.expense_tools import get_largest_expense, add_expense, update_expense, delete_expense
+from app.expense_tools import get_largest_expense, add_expense, update_expense, delete_expense, get_monthly_expense_summary
 from app.database import Base, engine
 from app.models import Expense
 from langchain.agents import create_agent
@@ -16,7 +16,7 @@ Base.metadata.create_all(bind=engine)
 load_dotenv()
 checkpointer = InMemorySaver()
 tools = [get_total_expenses, get_total_expenses_by_category, get_expenses_by_date_range, list_all_expenses, get_largest_expense, add_expense, 
-         update_expense, delete_expense]
+         update_expense, delete_expense, get_monthly_expense_summary]
 agent = create_agent(
     model="openai:gpt-4o-mini",
     tools=tools,

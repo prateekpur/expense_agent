@@ -130,3 +130,34 @@ def delete_expense(exp_id:int) -> str:
     if not deleted:
         return f"Expense ID {exp_id} not found."
     return f"Expense ID {exp_id} successfully deleted."
+
+@tool
+def get_monthly_expense_summary(month: int, year: int) -> str:
+    """ get expenses for a month"""
+    all_expenses = expense_service.get_monthly_expense_summary(month, year)
+    total = 0.0
+    str = """
+        All Expenses
+        ---------------------------------------------------------
+        ID   Amount         Category        Description     Date
+        ---------------------------------------------------------
+        """
+    for i ,expense in enumerate(all_expenses):
+        total = total + expense.amount_cents
+    str = str + format_expenses(all_expenses)
+    return f"Expense Details :\n  {str} \n Total Expenses : ${total / 100:.2f}. \n  Number of Records : {len(all_expenses)}"
+
+@tool
+def get_monthly_category_totals(month: int, year: int):
+    """ get summary of category totals for a month"""
+    all_expenses = expense_service.get_monthly_category_totals(month, year)
+    total = 0.0
+    str = """
+        All Expenses
+        ---------------------------------------------------------
+        ID   Amount         Category        Description     Date
+        ---------------------------------------------------------
+        """
+    for category, amount ,test in all_expenses:
+        total = total + amount
+    return f"Expense Details :\n  {all_expenses} \n Total Expenses : ${total / 100:.2f}. \n  Number of Records : {len(all_expenses)}"
