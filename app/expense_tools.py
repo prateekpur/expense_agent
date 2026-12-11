@@ -164,4 +164,5 @@ def get_monthly_category_totals(month: int, year: int):
 
 @tool
 def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -> str:
+    """compare a category across multiple months"""
     return expense_service.compare_monthly_expenses(month1, year1, month2, year2)
