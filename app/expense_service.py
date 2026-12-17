@@ -4,7 +4,7 @@ from app.models import Expense
 from app.database import SessionLocal
 
 def add_expense(expense: Expense):
-    print(f"Add method : " , expense)
+    #print(f"Add method : " , expense)
     execute_add_query(exp=expense);
 
 def list_expense() -> list[Expense]:
@@ -88,6 +88,22 @@ def get_largest_expense():
         )
         return expense
 
+def get_monthly_largest_expense(month: int, year: int):
+    startD = date(year, month, 1)
+    if month == 12:
+        endD = date(year + 1, 1, 1)
+    else:
+        endD = date(year, month + 1, 1)
+    with SessionLocal() as session:
+        expense = (
+            session.query(Expense)
+            .order_by(Expense.amount_cents.desc())
+            .where(Expense.expense_date >= startD).where(Expense.expense_date < endD)
+            .first()
+        )
+        return expense
+
+
 def get_monthly_expense_summary(month: int, year: int):
     startD = date(year, month, 1)
     if month == 12:
@@ -100,6 +116,7 @@ def get_monthly_expense_summary(month: int, year: int):
         return session.scalars(stmt).all()
 
 def get_monthly_category_totals(month: int, year: int):
+    #print("Month get_monthly_category_totals : ", month, " : Year : ", year)
     startD = date(year, month, 1)
     if month == 12:
         endD = date(year + 1, 1, 1)
@@ -120,6 +137,8 @@ def get_monthly_category_totals(month: int, year: int):
         return session.execute(stmt).all()
 
 def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -> str :
+    #print("Month : compare_monthly_expenses", month1, " : Year : ", year1)
+    #print("Month : compare_monthly_expenses", month2, " : Year : ", year2)
     month1_cat = get_monthly_category_totals(month1, year1)
     month2_cat = get_monthly_category_totals(month2, year2)
     month1_dict = {
