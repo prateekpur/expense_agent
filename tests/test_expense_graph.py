@@ -104,16 +104,92 @@ def test_classify_request(user_question, expected):
     ],
 )
 
-#def test_route_request(analysis_type, expected):
-#    state = {"analysis_type": analysis_type}
-#    result = expense_graph.route_request(state)
-#    assert result == expected
-
 def test_route_request(analysis_type, expected):
-    state = {
-        "analysis_type": analysis_type
+    state = {"analysis_type": analysis_type}
+    result = expense_graph.route_request(state)
+    assert result == expected
+
+def test_full_report_graph(monkeypatch):
+    initial_state: expense_graph.ExpenseAnalysisState = {
+        "month": 11,
+        "year": 2026,
+        "previous_month": 10,
+        "previous_year": 2026,
+        "monthly_summary": None,
+        "category_totals": None,
+        "largest_expense": None,
+        "monthly_comparison": None,
+        "final_report": None,
+        "user_question": "Give me a complete expense report for November 2026.",
+        "analysis_type": None
     }
 
-    result = expense_graph.route_request(state)
+    def mock_get_monthly_category_totals(month, year):
+        return [('test_m1', 115000, 14), ('test_m2', 24600, 3), ('test_m3', 24600, 3), ('test_m4', 16400, 2), 
+                ('test_m5', 8300, 1), ('test_m6', 6000, 4), ('test_m7', 6000, 4)]
+    def mock_get_monthly_largest_expense(month, year):
+        return SimpleNamespace(amount_cents=8300, category="test", description="test1", expense_date="2026-11-26")
+    def mock_compare_monthly_expenses(
+        previous_month, previous_year, month, year
+    ):
+        return ("Month 1 Total: $164.00\n"
+            "Month 2 Total: $2009.00\n"
+            "Overall Change: +1125.00%"
+        )
 
-    assert result == expected
+    monkeypatch.setattr( expense_graph.expense_service, "get_monthly_category_totals", mock_get_monthly_category_totals)
+    monkeypatch.setattr(expense_graph.expense_service, "get_monthly_largest_expense", mock_get_monthly_largest_expense)
+    monkeypatch.setattr(expense_graph.expense_service, "compare_monthly_expenses", mock_compare_monthly_expenses)
+
+    result = expense_graph.graph.invoke(initial_state)
+
+    assert result["analysis_type"] == "full_report"
+    assert result["category_totals"] is not None
+    assert result["largest_expense"] is not None
+    assert result["monthly_comparison"] is not None
+
+    report = result["final_report"]
+
+    assert "Highest-spending category:" in report
+    assert "$1,150.00" in report
+    assert "$83.00" in report
+    assert "Overall Change: +1125.00%" in report
+
+@pytest.mark.parametrize(
+    "question, expected_type, expected_text",
+    [
+        (
+            "Which category had the highest spending?",
+            "category",
+            "Highest-spending category:"
+        ),
+        (
+            "Show my largest expense",
+            "largest_expense",
+            "Largest individual expense:"
+        ),
+        (
+            "Compare October and November",
+            "comparison",
+            "Overall Change:"
+        ),
+    ],
+)
+def test_individual_graph_routes(question, expected_type, expected_text):
+    initial_state: expense_graph.ExpenseAnalysisState = {
+        "month": 11,
+        "year": 2026,
+        "previous_month": 10,
+        "previous_year": 2026,
+        "monthly_summary": None,
+        "category_totals": None,
+        "largest_expense": None,
+        "monthly_comparison": None,
+        "final_report": None,
+        "user_question": question,
+        "analysis_type": None,
+    }
+    result = expense_graph.graph.invoke(initial_state)
+    assert result["analysis_type"] == expected_type
+    assert result["final_report"] is not None
+    assert expected_text in result["final_report"]
