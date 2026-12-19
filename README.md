@@ -2,7 +2,10 @@
 
 A command-line personal expense assistant. Ask questions in plain English to add, update, delete, list, and analyze expenses stored in a local SQLite database.
 
-The main app is the tool-calling agent in `app/expense_agent.py`. It uses OpenAI (`gpt-4o-mini`) and looks up real expense data through tools.
+The project has two analysis paths, both using OpenAI (`gpt-4o-mini`):
+
+- **Expense agent** (`app/expense_agent.py`): a tool-calling chat loop for CRUD and lookups.
+- **Expense graph** (`app/expense_graph.py`): a LangGraph workflow that classifies a question and returns a category, largest-expense, comparison, or full report.
 
 ## Requirements
 
@@ -52,19 +55,45 @@ Delete expense 3
 
 The agent is instructed to use tools for expense amounts and records. Dates work best as `YYYY-MM-DD`.
 
-## Other entry points
+## Run the expense graph
 
-These scripts are also in the repo:
+The expense graph answers analysis questions. It parses the question, routes it through LangGraph, and prints a report from the database.
+
+```bash
+python -m app.expense_graph
+```
+
+Set the question in `user_question` inside the `if __name__ == "__main__"` block in `app/expense_graph.py`, then run the command again.
+
+Supported analysis types:
+
+| Type | What it returns |
+|---|---|
+| `category` | Spending for a category, or the highest-spending category |
+| `largest_expense` | The largest individual expense |
+| `comparison` | Month-over-month totals, including a single category when one is named |
+| `full_report` | Highest-spending category, largest expense, and a monthly comparison when a month is provided |
+
+Example questions:
+
+```text
+Which category did I spend the most on?
+How much did I spend on restaurants in November 2026?
+Show my largest expense
+Compare October and November
+Compare grocery spending in October and November 2026
+Give me a complete expense report for November 2026
+Show my November summary
+```
+
+The graph prints the full result state, including `final_report`.
+
+## Other entry points
 
 ```bash
 # Plain chat with conversation history. Does not call expense tools.
 python main.py
-
-# LangGraph analysis flow. Classifies one hardcoded question and prints a report.
-python -m app.expense_graph
 ```
-
-`app/expense_graph.py` currently runs with a sample question in the `if __name__ == "__main__"` block. Edit `user_question` in that block to try a different request.
 
 ## Tests
 
@@ -82,7 +111,7 @@ Notes:
 ```text
 main.py                      Simple chat loop
 app/expense_agent.py         Tool-calling CLI agent
-app/expense_graph.py         LangGraph analysis workflow
+app/expense_graph.py         LangGraph expense analysis workflow
 app/expense_tools.py         LangChain tools used by the agent
 app/expense_service.py       Database queries and expense logic
 app/expense_request_parser.py  Extracts intent, category, and dates from a question
