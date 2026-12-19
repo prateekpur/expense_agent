@@ -194,3 +194,78 @@ def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -
         "Category Comparisons:\n"
         + "\n".join(category_comparisons)
     )
+
+def compare_monthly_category_expenses(category: str, previous_month: int, previous_year: int, month: int, year: int):
+    previous_total = get_category_monthly_total(
+        category, previous_month, previous_year
+    )
+
+    current_total = get_category_monthly_total(
+        category, month, year
+    )
+
+    return {
+        "category": category,
+        "previous_total": previous_total,
+        "current_total": current_total
+    }
+
+def get_category_monthly_total(category: str, month: int, year: int):
+    start_date = date(year, month, 1)
+    if month == 12:
+        end_date = date(year + 1, 1, 1)
+    else:
+        end_date = date(year, month + 1, 1)
+    with SessionLocal() as session:
+        stmt = (
+            select(func.sum(Expense.amount_cents),func.count(Expense.id))
+            .where(
+                Expense.category == category,
+                Expense.expense_date >= start_date,
+                Expense.expense_date < end_date
+            )
+        )
+        result = None
+        with SessionLocal() as session:
+            total_cents, count = session.execute(stmt).one()
+
+        return {"total_amount_cents": total_cents or 0,"expense_count": count}
+
+def get_category_alltime_total(category: str):
+    with SessionLocal() as session:
+        stmt = (
+            select(func.sum(Expense.amount_cents),func.count(Expense.id))
+            .where(Expense.category == category)
+        )
+        with SessionLocal() as session:
+            total_cents, count = session.execute(stmt).one()
+
+        return {"total_amount_cents": total_cents or 0,"expense_count": count}
+
+def get_category_yearly_total(category: str, year: int):
+    start_date = date(year, 1, 1)
+    end_date = date(year, 12, 31)
+    with SessionLocal() as session:
+        stmt = (
+            select(func.sum(Expense.amount_cents),func.count(Expense.id))
+            .where(Expense.category == category,
+                   Expense.expense_date >= start_date,
+                   Expense.expense_date < end_date)
+        )
+        with SessionLocal() as session:
+            total_cents, count = session.execute(stmt).one()
+
+        return {"total_amount_cents": total_cents or 0,"expense_count": count}
+
+def get_yearly_expense_summary(year: int):
+    start_date = date(year, 1, 1)
+    end_date = date(year + 1, 1, 1)
+    with SessionLocal() as session:
+        stmt = (
+            select(func.sum(Expense.amount_cents),func.count(Expense.id))
+            .where(Expense.expense_date >= start_date,
+                   Expense.expense_date < end_date)
+        )
+        total_cents, count = session.execute(stmt).one()
+
+        return {"total_amount_cents": total_cents or 0,"expense_count": count}

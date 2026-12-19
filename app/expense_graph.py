@@ -1,6 +1,8 @@
 from typing import TypedDict, Optional, Any, Literal
 from app import expense_service
 from langgraph.graph import StateGraph, START, END
+from app.schemas import ExpenseIntent
+from app.expense_request_parser import parse_expense_request
 
 
 class ExpenseAnalysisState(TypedDict):
@@ -16,13 +18,20 @@ class ExpenseAnalysisState(TypedDict):
 
     final_report: Optional[str]
     user_question: str
-    analysis_type: Literal["category", "largest_expense", "comparison", "full_report"] | None
+    analysis_type: ExpenseIntent | None
+    category: str | None
 
 
 def category_analysis_node(state: ExpenseAnalysisState):
     month = state["month"]
     year = state["year"]
-    results = expense_service.get_monthly_category_totals(month, year)
+    category = state["category"]
+    if month is None and year is None:
+        results = expense_service.get_category_alltime_total(category)
+    elif month is not None and year is not None:
+        results = expense_service.get_category_yearly_total(category, year)
+    else:
+        results = expense_service.get_monthly_category_totals(month, year)
     return {
         "category_totals": results or []
     }
@@ -30,19 +39,23 @@ def category_analysis_node(state: ExpenseAnalysisState):
 def largest_expense_node(state: ExpenseAnalysisState):
     month = state["month"]
     year = state["year"]
-    result = expense_service.get_monthly_largest_expense(month, year)
-    return {
-        "largest_expense": result
-    }
+    if month is not None and year is not None:
+        result = expense_service.get_monthly_largest_expense(month, year)
+    else:
+        result = expense_service.get_largest_expense()
+    return {"largest_expense": result}
 
 def monthly_comparison_node(state: ExpenseAnalysisState):
     cur_month = state["month"]
     cur_year = state["year"]
     past_month = state["previous_month"]
     past_year = state["previous_year"]
+    print("State : ", state)
     
-
-    result = expense_service.compare_monthly_expenses(past_month, past_year, cur_month, cur_year)
+    if state["category"]:
+        result = expense_service.compare_monthly_category_expenses(state["category"], past_month, past_year, cur_month, cur_year)
+    else:
+        result = expense_service.compare_monthly_expenses(past_month, past_year, cur_month, cur_year)
     return {"monthly_comparison": result}
 
 
@@ -53,14 +66,20 @@ def generate_report_node(state: ExpenseAnalysisState):
     analysis_type = state["analysis_type"]
     # Category formatting
     max_cat = None
-
     if category_analysis:
-        max_cat = max(category_analysis, key=lambda x: x[1])
-    if max_cat:
-        category_result = (
-            f"Highest-spending category: {max_cat[0]} "
-            f"(${max_cat[1] / 100:,.2f})"
-        )
+        if isinstance(category_analysis, dict):
+            category = state["category"]
+            total = category_analysis["total_amount_cents"]
+            category_result = (
+                f"Total spending for {category}: "
+                f"${total / 100:,.2f}"
+            )
+        else:
+            max_cat = max(category_analysis, key=lambda x: x[1])
+            category_result = (
+                f"Highest-spending category: {max_cat[0]} "
+                f"(${max_cat[1] / 100:,.2f})"
+            )
     else:
         category_result = "No category expenses recorded."
 
@@ -82,7 +101,12 @@ def generate_report_node(state: ExpenseAnalysisState):
     elif analysis_type == "category":
         report = category_result
     elif analysis_type == "comparison":
-        report = monthly_comparison or "No comparison available."
+        if isinstance(monthly_comparison, dict):
+            report = format_category_comparison(
+                monthly_comparison, state
+            )
+        else:
+            report = monthly_comparison or "No comparison available."
     else:
         report = (
             f"{category_result}\n\n"
@@ -92,18 +116,15 @@ def generate_report_node(state: ExpenseAnalysisState):
     return {"final_report": report}
 
 def classify_request(state: ExpenseAnalysisState):
-    question = state["user_question"].lower()
-    if "compare" in question:
-        analysis_type = "comparison"
-    elif "largest" in question:
-        analysis_type = "largest_expense"
-    elif "category" in question:
-        analysis_type = "category"
-    elif "summary" in question or "report" in question:
-        analysis_type = "full_report"
-    else:
-        analysis_type = "full_report"
-    return {"analysis_type": analysis_type}
+    request = parse_expense_request(state["user_question"])
+    return {
+        "analysis_type": request.analysis_type,
+        "category": request.category,
+        "month": request.month,
+        "year": request.year,
+        "previous_month": request.previous_month,
+        "previous_year": request.previous_year
+    }
 
 def route_request(state: ExpenseAnalysisState):
     analysis_type = state["analysis_type"]
@@ -114,12 +135,45 @@ def route_request(state: ExpenseAnalysisState):
     elif analysis_type == "comparison":
         return "monthly_comparison"
     elif analysis_type == "full_report":
-        return [
-            "category_analysis",
-            "largest_expense",
-            "monthly_comparison"
-        ]
+        if state["month"] is not None:
+            return [
+                "category_analysis",
+                "largest_expense",
+                "monthly_comparison"
+            ]
+        else:
+            return [
+                "category_analysis",
+                "largest_expense"]
+
     return "full_report"
+
+def format_category_comparison(result, state):
+
+    previous = result["previous_total"]
+    current = result["current_total"]
+
+    previous_amount = previous["total_amount_cents"] / 100
+    current_amount = current["total_amount_cents"] / 100
+
+    if previous_amount == 0:
+        percentage_change = "Not applicable (no previous spending)"
+    else:
+        change = (
+            (current_amount - previous_amount)
+            / previous_amount
+        ) * 100
+
+        percentage_change = f"{change:+.2f}%"
+
+    return (
+        f"Category: {result['category']}\n\n"
+        f"Previous month: ${previous_amount:,.2f} "
+        f"({previous['expense_count']} transactions)\n"
+        f"Current month: ${current_amount:,.2f} "
+        f"({current['expense_count']} transactions)\n"
+        f"Percentage change: {percentage_change}"
+    )
 
 # Build Graph
 builder = StateGraph(ExpenseAnalysisState)
@@ -160,8 +214,9 @@ if __name__ == "__main__":
         "largest_expense": None,
         "monthly_comparison": None,
         "final_report": None,
-        "user_question": "Give me a complete expense report for November 2026.",
-        "analysis_type": None
+        "user_question": "My expenses this year?",
+        "analysis_type": None,
+        "category": None
     }
 
     result = graph.invoke(initial_state)

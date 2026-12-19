@@ -47,7 +47,8 @@ def test_generate_report_node(monthly_data):
         "monthly_comparison": monthly_data["monthly_comparison"],
         "user_question": "",
         "analysis_type": None,
-        "final_report": None
+        "final_report": None,
+        "category": None
     }
     result = expense_graph.generate_report_node(state)
 
@@ -90,6 +91,7 @@ def test_classify_request(user_question, expected):
         "largest_expense": None,
         "monthly_comparison": None,
         "final_report": None,
+        "category": None
     }
     result = expense_graph.classify_request(state)
     assert result["analysis_type"] == expected
@@ -121,7 +123,8 @@ def test_full_report_graph(monkeypatch):
         "monthly_comparison": None,
         "final_report": None,
         "user_question": "Give me a complete expense report for November 2026.",
-        "analysis_type": None
+        "analysis_type": None,
+        "category": None
     }
 
     def mock_get_monthly_category_totals(month, year):
@@ -188,8 +191,55 @@ def test_individual_graph_routes(question, expected_type, expected_text):
         "final_report": None,
         "user_question": question,
         "analysis_type": None,
+        "category": None
     }
     result = expense_graph.graph.invoke(initial_state)
     assert result["analysis_type"] == expected_type
     assert result["final_report"] is not None
     assert expected_text in result["final_report"]
+
+def test_format_category_comparison():
+    result = {
+        "category": "groceries",
+        "previous_total": {
+            "total_amount_cents": 10000,
+            "expense_count": 2
+        },
+        "current_total": {
+            "total_amount_cents": 24600,
+            "expense_count": 3
+        }
+    }
+    state = {
+        "month": 11,
+        "year": 2026,
+        "previous_month": 10,
+        "previous_year": 2026
+    }
+    report = expense_graph.format_category_comparison(result, state)
+
+    assert "Category: groceries" in report
+    assert "$100.00" in report
+    assert "$246.00" in report
+    assert "+146.00%" in report
+
+def test_format_category_comparison_zero_previous():
+    result = {
+        "category": "groceries",
+        "previous_total": {
+            "total_amount_cents": 0,
+            "expense_count": 0
+        },
+        "current_total": {
+            "total_amount_cents": 24600,
+            "expense_count": 3
+        }
+    }
+    state = {
+        "month": 11,
+        "year": 2026,
+        "previous_month": 10,
+        "previous_year": 2026
+    }
+    report = expense_graph.format_category_comparison(result, state)
+    assert "Not applicable" in report
