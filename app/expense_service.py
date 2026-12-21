@@ -112,7 +112,7 @@ def get_monthly_expense_summary(month: int, year: int):
         endD = date(year, month + 1, 1)
 
     with SessionLocal() as session:
-        stmt = select(Expense).where(Expense.expense_date >= startD).where(Expense.expense_date <= endD)
+        stmt = select(Expense).where(Expense.expense_date >= startD).where(Expense.expense_date < endD)
         return session.scalars(stmt).all()
 
 def get_monthly_category_totals(month: int, year: int):
@@ -137,8 +137,6 @@ def get_monthly_category_totals(month: int, year: int):
         return session.execute(stmt).all()
 
 def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -> str :
-    #print("Month : compare_monthly_expenses", month1, " : Year : ", year1)
-    #print("Month : compare_monthly_expenses", month2, " : Year : ", year2)
     month1_cat = get_monthly_category_totals(month1, year1)
     month2_cat = get_monthly_category_totals(month2, year2)
     month1_dict = {
@@ -173,27 +171,12 @@ def compare_monthly_expenses(month1: int, year1: int, month2: int, year2: int) -
                 f"{category_name}: No spending in Month 2 "
                 f"(previously ${old_amt / 100:.2f})"
             )
-        else:
-            percentage = ((new_amt - old_amt) / old_amt) * 100
+        elif old_amt > 0 and new_amt > 0:
+            percentage = (((new_amt - old_amt) / old_amt) * 100)
             category_comparisons.append(f"{category_name}: " f"${old_amt / 100:.2f} -> " f"${new_amt / 100:.2f} " f"({percentage:+.2f}%)")
-
-    overall_change = (
-        ((total_mth2 - total_mth1) / total_mth1) * 100
-        if total_mth1 > 0 else None
-    )    
-    overall_text = (
-        f"Overall Change: {overall_change:+.2f}%"
-        if overall_change is not None
-        else "Overall Change: Not available (Month 1 has no spending)"
-    )
-    
-    return (
-        f"Month 1 Total: ${total_mth1 / 100:.2f}\n"
-        f"Month 2 Total: ${total_mth2 / 100:.2f}\n"
-        f"{overall_text}\n\n"
-        "Category Comparisons:\n"
-        + "\n".join(category_comparisons)
-    )
+        else:
+            category_comparisons.append(f"{category_name}: " f"${old_amt / 100:.2f} -> " f"${new_amt / 100:.2f} (0.00%)")
+    return category_comparisons
 
 def compare_monthly_category_expenses(category: str, previous_month: int, previous_year: int, month: int, year: int):
     previous_total = get_category_monthly_total(
@@ -226,8 +209,7 @@ def get_category_monthly_total(category: str, month: int, year: int):
             )
         )
         result = None
-        with SessionLocal() as session:
-            total_cents, count = session.execute(stmt).one()
+        total_cents, count = session.execute(stmt).one()
 
         return {"total_amount_cents": total_cents or 0,"expense_count": count}
 
@@ -237,14 +219,13 @@ def get_category_alltime_total(category: str):
             select(func.sum(Expense.amount_cents),func.count(Expense.id))
             .where(Expense.category == category)
         )
-        with SessionLocal() as session:
-            total_cents, count = session.execute(stmt).one()
+        total_cents, count = session.execute(stmt).one()
 
         return {"total_amount_cents": total_cents or 0,"expense_count": count}
 
 def get_category_yearly_total(category: str, year: int):
     start_date = date(year, 1, 1)
-    end_date = date(year, 12, 31)
+    end_date = date(year + 1, 1, 1)
     with SessionLocal() as session:
         stmt = (
             select(func.sum(Expense.amount_cents),func.count(Expense.id))
@@ -252,9 +233,7 @@ def get_category_yearly_total(category: str, year: int):
                    Expense.expense_date >= start_date,
                    Expense.expense_date < end_date)
         )
-        with SessionLocal() as session:
-            total_cents, count = session.execute(stmt).one()
-
+        total_cents, count = session.execute(stmt).one()
         return {"total_amount_cents": total_cents or 0,"expense_count": count}
 
 

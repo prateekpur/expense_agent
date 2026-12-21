@@ -321,6 +321,151 @@ def test_category_analysis_unnamed_monthly_totals(monkeypatch):
 
     assert result["category_totals"] == monthly_totals
 
+def _fail_if_called(*args, **kwargs):
+    raise AssertionError("unexpected category helper was called")
+
+def test_category_analysis_named_category_yearly_total(monkeypatch):
+    yearly_total = {"total_amount_cents": 36600, "expense_count": 5}
+    calls = []
+
+    def mock_get_category_yearly_total(category, year):
+        calls.append((category, year))
+        return yearly_total
+
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_yearly_total",
+        mock_get_category_yearly_total
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_yearly_category_totals",
+        _fail_if_called
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_monthly_total",
+        _fail_if_called
+    )
+
+    result = expense_graph.category_analysis_node(
+        _category_analysis_state(None, 2026, "groceries")
+    )
+
+    assert calls == [("groceries", 2026)]
+    assert result["category_totals"] == yearly_total
+
+def test_category_analysis_unnamed_yearly_totals(monkeypatch):
+    yearly_totals = [("books", 18000, 1), ("groceries", 24600, 3)]
+    calls = []
+
+    def mock_get_yearly_category_totals(year):
+        calls.append(year)
+        return yearly_totals
+
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_yearly_category_totals",
+        mock_get_yearly_category_totals
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_yearly_total",
+        _fail_if_called
+    )
+
+    result = expense_graph.category_analysis_node(
+        _category_analysis_state(None, 2026, None)
+    )
+
+    assert calls == [2026]
+    assert result["category_totals"] == yearly_totals
+
+def test_category_analysis_named_category_alltime_total(monkeypatch):
+    alltime_total = {"total_amount_cents": 36600, "expense_count": 5}
+    calls = []
+
+    def mock_get_category_alltime_total(category):
+        calls.append(category)
+        return alltime_total
+
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_alltime_total",
+        mock_get_category_alltime_total
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_monthly_total",
+        _fail_if_called
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_yearly_total",
+        _fail_if_called
+    )
+
+    result = expense_graph.category_analysis_node(
+        _category_analysis_state(None, None, "groceries")
+    )
+
+    assert calls == ["groceries"]
+    assert result["category_totals"] == alltime_total
+
+def test_category_analysis_unnamed_no_date_uses_alltime_category_total(monkeypatch):
+    calls = []
+
+    def mock_get_category_alltime_total(category):
+        calls.append(category)
+        return {"total_amount_cents": 0, "expense_count": 0}
+
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_alltime_total",
+        mock_get_category_alltime_total
+    )
+
+    result = expense_graph.category_analysis_node(
+        _category_analysis_state(None, None, None)
+    )
+
+    assert calls == [None]
+    assert result["category_totals"] == {"total_amount_cents": 0, "expense_count": 0}
+
+def test_category_analysis_unnamed_month_without_year_totals(monkeypatch):
+    alltime_totals = [("books", 18000, 1), ("groceries", 24600, 3)]
+
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_alltime_category_totals",
+        lambda: alltime_totals,
+        raising=False
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_alltime_total",
+        _fail_if_called
+    )
+
+    result = expense_graph.category_analysis_node(
+        _category_analysis_state(11, None, None)
+    )
+
+    assert result["category_totals"] == alltime_totals
+
+def test_category_analysis_empty_results_become_list(monkeypatch):
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_monthly_category_totals",
+        lambda month, year: []
+    )
+
+    result = expense_graph.category_analysis_node(
+        _category_analysis_state(11, 2026, None)
+    )
+
+    assert result["category_totals"] == []
+
 def test_generate_report_named_category_monthly_total():
     state = _category_analysis_state(11, 2026, "groceries")
     state["category_totals"] = {"total_amount_cents": 24600, "expense_count": 3}

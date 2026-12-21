@@ -33,8 +33,16 @@ def category_analysis_node(state: ExpenseAnalysisState):
             results = expense_service.get_category_monthly_total(category, month, year)
         else:
             results = expense_service.get_monthly_category_totals(month, year)
+    elif month is None and year is not None:
+        if category is not None:
+            results = expense_service.get_category_yearly_total(category, year)
+        else:
+            results = expense_service.get_yearly_category_totals(year)
     else:
-        results = expense_service.get_category_yearly_total(category, year)
+        if category is not None:
+            results = expense_service.get_category_alltime_total(category)
+        else:
+            results = expense_service.get_alltime_category_totals()
     return {
         "category_totals": results or []
     }

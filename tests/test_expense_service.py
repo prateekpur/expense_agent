@@ -116,6 +116,6 @@ def test_get_yearly_largest_expense_ignores_other_years(db_session, sample_expen
     assert result.amount_cents == 24600
     assert result.category == "groceries"
 
-def test_get_yearly_largest_expense_empty_year():
-    result = expense_service.get_yearly_largest_expense(2026)
+def test_get_yearly_largest_expense_empty_year(db_session):
+    result = expense_service.get_yearly_largest_expense(2027)
     assert result is None
