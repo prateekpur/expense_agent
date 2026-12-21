@@ -243,3 +243,89 @@ def test_format_category_comparison_zero_previous():
     }
     report = expense_graph.format_category_comparison(result, state)
     assert "Not applicable" in report
+
+def _category_analysis_state(month, year, category):
+    return {
+        "month": month,
+        "year": year,
+        "previous_month": 10,
+        "previous_year": 2026,
+        "monthly_summary": None,
+        "category_totals": None,
+        "largest_expense": None,
+        "monthly_comparison": None,
+        "final_report": None,
+        "user_question": "",
+        "analysis_type": "category",
+        "category": category
+    }
+
+def test_category_analysis_named_category_monthly_total(monkeypatch):
+    monthly_total = {"total_amount_cents": 24600, "expense_count": 3}
+    calls = []
+
+    def mock_get_category_monthly_total(category, month, year):
+        calls.append((category, month, year))
+        return monthly_total
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("unexpected category helper was called")
+
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_monthly_total",
+        mock_get_category_monthly_total
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_monthly_category_totals",
+        fail_if_called
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_yearly_total",
+        fail_if_called
+    )
+
+    result = expense_graph.category_analysis_node(
+        _category_analysis_state(11, 2026, "groceries")
+    )
+
+    assert calls == [("groceries", 11, 2026)]
+    assert result["category_totals"] == monthly_total
+
+def test_category_analysis_unnamed_monthly_totals(monkeypatch):
+    monthly_totals = [("test", 115000, 14), ("groceries", 24600, 3)]
+
+    def mock_get_monthly_category_totals(month, year):
+        assert (month, year) == (11, 2026)
+        return monthly_totals
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("unexpected category helper was called")
+
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_monthly_category_totals",
+        mock_get_monthly_category_totals
+    )
+    monkeypatch.setattr(
+        expense_graph.expense_service,
+        "get_category_monthly_total",
+        fail_if_called
+    )
+
+    result = expense_graph.category_analysis_node(
+        _category_analysis_state(11, 2026, None)
+    )
+
+    assert result["category_totals"] == monthly_totals
+
+def test_generate_report_named_category_monthly_total():
+    state = _category_analysis_state(11, 2026, "groceries")
+    state["category_totals"] = {"total_amount_cents": 24600, "expense_count": 3}
+
+    result = expense_graph.generate_report_node(state)
+
+    assert "Total spending for groceries:" in result["final_report"]
+    assert "$246.00" in result["final_report"]
