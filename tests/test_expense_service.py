@@ -76,3 +76,20 @@ def test_get_yearly_expense_summary(db_session, sample_expenses):
     result = expense_service.get_yearly_expense_summary(2026)
     assert result["total_amount_cents"] == 48600
     assert result["expense_count"] == 6
+
+def test_get_yearly_category_totals(db_session, sample_expenses):
+    result = expense_service.get_yearly_category_totals(2026)
+    assert len(result) == 4
+    assert result[0].category == "books"
+    print(result[0])
+    assert result[0].total_amount_cents == 18000
+    assert result[0].expense_count == 1
+    assert result[1].category == "groceries"
+    assert result[1].total_amount_cents == 24600
+    assert result[1].expense_count == 1
+    assert result[2].category == "group_test"
+    assert result[2].total_amount_cents == 3000
+    assert result[2].expense_count == 2
+    assert result[3].category == "list_test"
+    assert result[3].total_amount_cents == 3000
+    assert result[3].expense_count == 2

@@ -257,6 +257,7 @@ def get_category_yearly_total(category: str, year: int):
 
         return {"total_amount_cents": total_cents or 0,"expense_count": count}
 
+
 def get_yearly_expense_summary(year: int):
     start_date = date(year, 1, 1)
     end_date = date(year + 1, 1, 1)
@@ -267,5 +268,17 @@ def get_yearly_expense_summary(year: int):
                    Expense.expense_date < end_date)
         )
         total_cents, count = session.execute(stmt).one()
-
         return {"total_amount_cents": total_cents or 0,"expense_count": count}
+
+def get_yearly_category_totals(year: int):
+    start_date = date(year, 1, 1)
+    end_date = date(year + 1, 1, 1)
+    with SessionLocal() as session:
+        stmt = (
+            select(Expense.category, func.sum(Expense.amount_cents).label("total_amount_cents"),
+                func.count(Expense.id).label("expense_count"))
+            .where(Expense.expense_date >= start_date,
+                   Expense.expense_date < end_date)
+            .group_by(Expense.category)
+        )
+        return session.execute(stmt).all()
