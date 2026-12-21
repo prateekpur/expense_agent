@@ -282,3 +282,15 @@ def get_yearly_category_totals(year: int):
             .group_by(Expense.category)
         )
         return session.execute(stmt).all()
+
+def get_yearly_largest_expense(year: int):
+    start_date = date(year, 1, 1)
+    end_date = date(year + 1, 1, 1)
+    with SessionLocal() as session:
+        expense = (
+            session.query(Expense)
+            .order_by(Expense.amount_cents.desc())
+            .where(Expense.expense_date >= start_date).where(Expense.expense_date < end_date)
+            .first()
+        )
+        return expense

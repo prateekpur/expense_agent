@@ -93,3 +93,29 @@ def test_get_yearly_category_totals(db_session, sample_expenses):
     assert result[3].category == "list_test"
     assert result[3].total_amount_cents == 3000
     assert result[3].expense_count == 2
+
+def test_get_yearly_largest_expense(sample_expenses):
+    result = expense_service.get_yearly_largest_expense(2026)
+    assert result is not None
+    assert result.amount_cents == 24600
+    assert result.category == "groceries"
+    assert result.description == "November groceries"
+    assert result.expense_date == date(2026, 11, 12)
+
+def test_get_yearly_largest_expense_ignores_other_years(db_session, sample_expenses):
+    expense_service.add_expense(
+        Expense(
+            amount_cents=99999,
+            category="travel",
+            description="Previous year trip",
+            expense_date=date(2025, 12, 31),
+        )
+    )
+    result = expense_service.get_yearly_largest_expense(2026)
+    assert result is not None
+    assert result.amount_cents == 24600
+    assert result.category == "groceries"
+
+def test_get_yearly_largest_expense_empty_year():
+    result = expense_service.get_yearly_largest_expense(2026)
+    assert result is None
