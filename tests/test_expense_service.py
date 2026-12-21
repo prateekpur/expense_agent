@@ -4,7 +4,7 @@ from app import expense_service
 from app.models import Expense
 
 
-def test_update_expenses():
+def test_update_expenses(db_session):
     exp = Expense(amount_cents=8200, category="test", description="test1", expense_date=date.today());
     expense_service.add_expense(exp);
     exp.amount_cents = 8300
@@ -20,33 +20,19 @@ def expenses_equal(exp, exp_updated):
     assert exp_updated.description == exp.description
     assert exp_updated.expense_date == exp.expense_date
 
-def test_filter_by_dates():
-    exp1 = Expense(
-        amount_cents=1000,
-        category="list_test",
-        description="inside range",
-        expense_date=date(2026, 11, 24)
-    )
-    exp2 = Expense(
-        amount_cents=2000,
-        category="list_test",
-        description="outside range",
-        expense_date=date(2026, 11, 20)
-    )
-
-    expense_service.add_expense(exp1)
-    expense_service.add_expense(exp2)
-
+def test_filter_by_dates(sample_expenses):
     expenses = expense_service.get_expenses_in_date_range(
         date(2026, 11, 23),
         date(2026, 11, 26)
     )
     expense_ids = [exp.id for exp in expenses]
+    inside_range = sample_expenses[2]
+    outside_range = sample_expenses[3]
 
-    assert exp1.id in expense_ids
-    assert exp2.id not in expense_ids
+    assert inside_range.id in expense_ids
+    assert outside_range.id not in expense_ids
 
-def test_add_expenses():
+def test_add_expenses(db_session):
     exp = Expense(amount_cents=8200, category="test", description="test1", expense_date=date(2026, 11, 24));
     expense_service.add_expense(exp);
     exp_added = expense_service.get_single_expense(exp.id)
@@ -61,14 +47,14 @@ def test_add_expenses():
     exp = Expense(amount_cents=8200, category="test", description="test1", expense_date=date(2026, 10, 24));
     expense_service.add_expense(exp);
 
-def test_delete_expenses():
+def test_delete_expenses(db_session):
     exp = Expense(amount_cents=8200, category="test", description="test1", expense_date=date.today());
     expense_service.add_expense(exp);
-    expense_service.execute_delete_query(exp=exp)
+    expense_service.execute_delete_query(exp.id)
     exp_deleted = expense_service.get_single_expense(exp.id)
     assert exp_deleted is  None
 
-def test_get_by_category():
+def test_get_by_category(db_session):
     category = "category_test"
     exp = Expense(amount_cents=8200, category=category, description="category test expense", expense_date=date.today())
     expense_service.add_expense(exp)
@@ -77,15 +63,11 @@ def test_get_by_category():
     assert exp.id in expense_ids
     assert all(e.category == category for e in expenses)
 
-def test_group_by_category():
-    category = "group_test"
-    exp1 = Expense(amount_cents=1000, category=category, description="first group expense", expense_date=date.today())
-    exp2 = Expense(amount_cents=2000, category=category, description="second group expense", expense_date=date.today())
-    expense_service.add_expense(exp1)
-    expense_service.add_expense(exp2)
+def test_group_by_category(sample_expenses):
     results = expense_service.group_by_category()
     category_totals = dict(results)
-    assert category_totals[category] == 3000
+    assert category_totals["group_test"] == 3000
 
-def test_total_expenses():
-    print (f"Total Expenses : ", expense_service.get_total_expenses())
+def test_total_expenses(sample_expenses):
+    expected_total = sum(expense.amount_cents for expense in sample_expenses)
+    assert expense_service.get_total_expenses() == expected_total
