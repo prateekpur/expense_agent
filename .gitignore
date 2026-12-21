@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local project files
+.DS_Store
+.idea/
+expenses.db
+empty_test.db
+expense_agent.iml
+app/test_tool.py
