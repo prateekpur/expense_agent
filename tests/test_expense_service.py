@@ -71,3 +71,8 @@ def test_group_by_category(sample_expenses):
 def test_total_expenses(sample_expenses):
     expected_total = sum(expense.amount_cents for expense in sample_expenses)
     assert expense_service.get_total_expenses() == expected_total
+
+def test_get_yearly_expense_summary(db_session, sample_expenses):
+    result = expense_service.get_yearly_expense_summary(2026)
+    assert result["total_amount_cents"] == 48600
+    assert result["expense_count"] == 6
