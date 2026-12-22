@@ -55,6 +55,8 @@ def largest_expense_node(state: ExpenseAnalysisState):
     year = state["year"]
     if month is not None and year is not None:
         result = expense_service.get_monthly_largest_expense(month, year)
+    elif month is None and year is not None:
+        result = expense_service.get_yearly_largest_expense(year)
     else:
         result = expense_service.get_largest_expense()
     return {"largest_expense": result}
@@ -81,19 +83,23 @@ def generate_report_node(state: ExpenseAnalysisState):
     # Category formatting
     max_cat = None
     if category_analysis:
-        if isinstance(category_analysis, dict):
+        if isinstance(category_analysis, dict) and state["category"]:
             category = state["category"]
             total = category_analysis["total_amount_cents"]
+
             category_result = (
                 f"Total spending for {category}: "
                 f"${total / 100:,.2f}"
             )
-        else:
+        elif category_analysis:
             max_cat = max(category_analysis, key=lambda x: x[1])
+
             category_result = (
                 f"Highest-spending category: {max_cat[0]} "
                 f"(${max_cat[1] / 100:,.2f})"
             )
+        else:
+            category_result = "No category expenses recorded."
     else:
         category_result = "No category expenses recorded."
 
@@ -155,11 +161,11 @@ def route_request(state: ExpenseAnalysisState):
                 "largest_expense",
                 "monthly_comparison"
             ]
-        else:
-            return [
-                "category_analysis",
-                "largest_expense"]
 
+        return [
+            "category_analysis",
+            "largest_expense"
+        ]
     return "full_report"
 
 def format_category_comparison(result, state):
@@ -206,12 +212,6 @@ builder.add_edge("largest_expense", "generate_report")
 builder.add_edge("monthly_comparison", "generate_report")
 
 builder.add_edge("generate_report", END)
-builder.add_edge(
-    ["category_analysis",
-     "largest_expense",
-     "monthly_comparison"],
-    "generate_report"
-)
 graph = builder.compile()
 
 
