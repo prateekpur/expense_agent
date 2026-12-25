@@ -291,6 +291,33 @@ def get_yearly_category_totals(year: int):
         )
         return session.execute(stmt).all()
 
+def get_quarterly_category_totals(year: int, quarter: int):
+    start_date = date(year, 1, 1)
+    if quarter == 1 :
+        start_date = date(year, 1, 1)
+        end_date = date(year, 4, 1)
+    elif quarter == 2 :
+        start_date = date(year, 4, 1)
+        end_date = date(year, 7, 1)
+    elif quarter == 3 :
+        start_date = date(year, 7, 1)
+        end_date = date(year, 10, 1)
+    elif quarter == 4 :
+        start_date = date(year, 10, 1)
+        end_date = date(year + 1, 1, 1)
+    else:
+        print("Invalid quarter")
+        return
+    with SessionLocal() as session:
+        stmt = (
+            select(Expense.category, func.sum(Expense.amount_cents).label("total_amount_cents"),
+                func.count(Expense.id).label("expense_count"))
+            .where(Expense.expense_date >= start_date,
+                   Expense.expense_date < end_date)
+            .group_by(Expense.category)
+        )
+        return session.execute(stmt).all()
+
 def get_yearly_largest_expense(year: int):
     start_date = date(year, 1, 1)
     end_date = date(year + 1, 1, 1)
@@ -360,5 +387,73 @@ def yearly_category_comparison(cur_year: int, prev_year: int):
     yearly_summary["trend"] = trend
     result = {}
     result["yearly_summary"] = yearly_summary
+    result["categories"] = sorted_expenses
+    return result
+
+def quarterly_category_comparison(cur_year: int, quarter1: int, quarter2: int):
+    categories1 = get_quarterly_category_totals(cur_year, quarter1)
+    #print(categories1)
+    categories2 = get_quarterly_category_totals(cur_year, quarter2)
+    #print("Second category \n")
+    #print(categories2)
+    current = {
+        "categories": {cat[0]: cat[1] for cat in categories1},
+        "total_spending": sum(cat[1] for cat in categories1)
+    }    
+    previous = {
+        "categories": {cat[0]: cat[1] for cat in categories2},
+        "total_spending": sum(cat[1] for cat in categories2)
+    }    
+    all_categories = set(current["categories"]) | set(previous["categories"])
+    result = {}
+    for cat in all_categories:
+        current_total = current["categories"].get(cat, 0)
+        previous_total = previous["categories"].get(cat, 0)
+        percentage = None
+        if previous_total != 0:
+            percentage = (current_total - previous_total) * 100 / previous_total
+        if percentage is None:
+            trend = "New expense category"
+            percentage = "N/A (new category)"
+        elif percentage == 0:
+            trend = "No change"
+        elif percentage > 0:
+            trend = "Increased"
+        else:
+            trend = "Decreased"
+        result[cat] = {
+            quarter1: current_total,
+            quarter2: previous_total,
+            "difference": current_total - previous_total,
+            "percentage": percentage,
+            "trend": trend
+        }
+    #print("Result : ", result)
+    sorted_expenses = dict(sorted(result.items(), key=lambda item: item[1][quarter1], reverse=True))
+    current_quarter_name = "Q" + str(quarter1)
+    prev_quarter_name = "Q" + str(quarter2)
+    yearly_summary = dict()
+    yearly_summary["year"] = cur_year
+    yearly_summary["current_quarter"] = current_quarter_name
+    yearly_summary["previous_quarter"] = prev_quarter_name
+    yearly_summary[quarter1] = current["total_spending"]
+    yearly_summary[quarter2] = previous["total_spending"]
+    yearly_summary["difference"] = current["total_spending"] - previous["total_spending"]
+    percentage = None
+    if previous["total_spending"] != 0 :
+        percentage = (current["total_spending"] - previous["total_spending"]) * 100 / previous["total_spending"]
+    yearly_summary["percentage"] = percentage
+    trend = None
+    if percentage is None:
+        trend = "N/A no expenses in previous year"
+    elif percentage == 0:
+        trend = "No change"
+    elif percentage < 0:
+        trend = "Decrease"
+    else:
+        trend = "Increase"
+    yearly_summary["trend"] = trend
+    result = {}
+    result["quarterly_summary"] = yearly_summary
     result["categories"] = sorted_expenses
     return result
