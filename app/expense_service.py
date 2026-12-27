@@ -2,6 +2,8 @@ from datetime import date
 from sqlalchemy import engine, func, select
 from app.models import Expense
 from app.database import SessionLocal
+import calendar
+
 
 def add_expense(expense: Expense):
     #print(f"Add method : " , expense)
@@ -403,3 +405,118 @@ def compare_category_expenses(cur_year: int, current_period: int, previous_perio
         response = {"quarterly_summary": summary}
     response["categories"] = sorted_expenses
     return response
+
+def get_quarterly_total(year, quarter):
+    start_date = date(year, 1, 1)
+    if quarter == 1 :
+        start_date = date(year, 1, 1)
+        end_date = date(year, 4, 1)
+    elif quarter == 2 :
+        start_date = date(year, 4, 1)
+        end_date = date(year, 7, 1)
+    elif quarter == 3 :
+        start_date = date(year, 7, 1)
+        end_date = date(year, 10, 1)
+    elif quarter == 4 :
+        start_date = date(year, 10, 1)
+        end_date = date(year + 1, 1, 1)
+    else:
+        print("Invalid quarter")
+        return
+    with SessionLocal() as session:
+        stmt = (
+            select(func.sum(Expense.amount_cents),func.count(Expense.id))
+            .where(
+                Expense.expense_date >= start_date,
+                Expense.expense_date < end_date
+            )
+        )
+        result = None
+        total_cents, count = session.execute(stmt).one()
+        if total_cents is None:
+            total_cents = 0
+            average_expense_cents = 0
+        else : 
+            average_expense_cents = total_cents / count
+        return {"summary": {"total_amount_cents": total_cents,"expense_count": count, "average_monthly_spending_cents": total_cents / 3, "average_expense_cents": average_expense_cents}}
+
+def get_quarterly_monthly_totals(year, quarter):
+    if quarter == 1 :
+        start_date = [date(year, 1, 1), date(year, 2, 1), date(year, 3, 1)]
+        end_date = [date(year, 2, 1), date(year, 3, 1), date(year, 4, 1)]
+    elif quarter == 2 :
+        start_date = [date(year, 4, 1), date(year, 5, 1), date(year, 6, 1)]
+        end_date = [date(year, 5, 1), date(year, 6, 1), date(year, 7, 1)]
+    elif quarter == 3 :
+        start_date = [date(year, 7, 1), date(year, 8, 1), date(year, 9, 1)]
+        end_date =  [date(year, 8, 1), date(year, 9, 1), date(year, 10, 1)]
+    elif quarter == 4 :
+        start_date =  [date(year, 10, 1), date(year, 11, 1), date(year, 12, 1)]
+        end_date =  [date(year, 11, 1), date(year, 12, 1), date(year + 1, 1, 1)]
+    else:
+        print("Invalid quarter")
+        return
+    
+    monthly = {}
+    with SessionLocal() as session:
+        for startd, endD in zip(start_date, end_date):
+            stmt = (
+                select(func.sum(Expense.amount_cents),func.count(Expense.id))
+                .where(Expense.expense_date >= startd,Expense.expense_date < endD)
+            )
+            result = None
+            total_cents, count = session.execute(stmt).one()
+            summary = {}
+            summary.update({"expense_count": count, "total_amount_cents": total_cents or 0})
+            monthly[calendar.month_name[startd.month]] = summary
+    return {"monthly_breakdown": monthly}
+
+def get_quarterly_category_total_for_summary(year, quarter):
+    cats = get_quarterly_category_totals(year, quarter)
+    category_breakdown = {}
+    categories = {}
+    grand_total_cents = sum(row.total_amount_cents or 0 for row in cats)
+    for category, total_cents, count in cats:
+        categories[category] = {"total_amount_cents": total_cents, "expense_count": count, "percentage": round(total_cents * 100 / grand_total_cents, 2)}
+        #print(category, total_cents, count, round(total_cents * 100 / grand_total_cents, 2))
+    return {"category_breakdown": categories}
+
+def get_quarterly_largest_expense(year: int, quarter: int):
+    start_date = date(year, 1, 1)
+    if quarter == 1 :
+        start_date = date(year, 1, 1)
+        end_date = date(year, 4, 1)
+    elif quarter == 2 :
+        start_date = date(year, 4, 1)
+        end_date = date(year, 7, 1)
+    elif quarter == 3 :
+        start_date = date(year, 7, 1)
+        end_date = date(year, 10, 1)
+    elif quarter == 4 :
+        start_date = date(year, 10, 1)
+        end_date = date(year + 1, 1, 1)
+    else:
+        print("Invalid quarter")
+        return
+    with SessionLocal() as session:
+        expense = (
+            session.query(Expense)
+            .order_by(Expense.amount_cents.desc())
+            .where(Expense.expense_date >= start_date).where(Expense.expense_date < end_date)
+            .first()
+        )
+        return {"largest_expense": {"amount_cents": expense.amount_cents, "category": expense.category, "description": expense.description, "expense_date": expense.expense_date}}
+
+def get_quarterly_expense_summary(year, quarter):
+    summary = get_quarterly_total(year, quarter)
+    monthly = get_quarterly_monthly_totals(year, quarter)
+    categories = get_quarterly_category_total_for_summary(year, quarter)
+    largest = get_quarterly_largest_expense(year, quarter)
+    return {
+        "year": year,
+        "quarter": f"Q{quarter}",
+        "summary": summary,
+        "monthly_breakdown": monthly,
+        "category_breakdown": categories,
+        "largest_expense": largest
+    }
