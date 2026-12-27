@@ -25,6 +25,29 @@ Extract the following information when available:
 - previous_month
 - previous_year
 
+COMPARISON CLASSIFICATION RULES:
+
+When the user asks to compare expenses across periods:
+
+1. Monthly comparison:
+   - Set analysis_type = "comparison"
+   - Set comparison_type = "monthly"
+   - Extract month, year, previous_month and previous_year.
+
+2. Yearly comparison:
+   - Set analysis_type = "comparison"
+   - Set comparison_type = "yearly"
+   - Extract year and previous_year.
+   - Leave month and quarter fields as None.
+
+3. Quarterly comparison:
+   - Set analysis_type = "comparison"
+   - Set comparison_type = "quarterly"
+   - Extract year, current_quarter and previous_quarter.
+   - Leave month fields as None.
+
+If the user does not specify a comparison type, do not guess.
+
 Date interpretation rules:
 - Use the supplied current date as the reference date.
     - "This month" means the current calendar month and year.

@@ -445,7 +445,7 @@ def quarterly_category_comparison(cur_year: int, quarter1: int, quarter2: int):
     yearly_summary["percentage"] = percentage
     trend = None
     if percentage is None:
-        trend = "N/A no expenses in previous year"
+        trend = "N/A no expenses in previous quarter"
     elif percentage == 0:
         trend = "No change"
     elif percentage < 0:

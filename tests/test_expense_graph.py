@@ -36,7 +36,14 @@ def report_state(monthly_data):
         "final_report": None,
         "analysis_type": None,
         "category": None,
-        "user_question": ""
+        "user_question": "",
+        "analysis_type": "category",
+        "category": None,
+        "comparison_type": None,
+        "current_quarter": None,
+        "previous_quarter": None,
+        "yearly_comparison": None,
+        "quarterly_comparison": None
     }
 
 def test_generate_report_node(monthly_data):
@@ -52,7 +59,12 @@ def test_generate_report_node(monthly_data):
         "user_question": "",
         "analysis_type": None,
         "final_report": None,
-        "category": None
+        "category": None,
+        "yearly_comparison": None,
+        "comparison_type": None,
+        "current_quarter": None,
+        "previous_quarter": None,
+        "quarterly_comparison": None
     }
     result = expense_graph.generate_report_node(state)
 
@@ -68,6 +80,7 @@ def test_generate_report_empty_categories(report_state):
 
 def test_generate_report_without_largest_expense(report_state):
     report_state["largest_expense"] = None
+    report_state["analysis_type"] = "largest_expense"
     result = expense_graph.generate_report_node(report_state)
     assert "No expenses recorded." in result["final_report"]
 
@@ -95,27 +108,59 @@ def test_classify_request(user_question, expected):
         "largest_expense": None,
         "monthly_comparison": None,
         "final_report": None,
-        "category": None
+        "category": None,
+        "yearly_comparison": None,
+        "comparison_type": None,
+        "current_quarter": None,
+        "previous_quarter": None,
+        "quarterly_comparison": None
     }
     result = expense_graph.classify_request(state)
     assert result["analysis_type"] == expected
 
 @pytest.mark.parametrize(
-    "analysis_type, expected",
+    "state, expected",
     [
-        ("category", "category_analysis"),
-        ("largest_expense", "largest_expense"),
-        ("comparison", "monthly_comparison"),
-        ("full_report", [
-            "category_analysis",
-            "largest_expense",
+        (
+            {"analysis_type": "category"},
+            "category_analysis"
+        ),
+        (
+            {"analysis_type": "largest_expense"},
+            "largest_expense"
+        ),
+        (
+            {
+                "analysis_type": "comparison",
+                "comparison_type": "monthly"
+            },
             "monthly_comparison"
-        ]),
+        ),
+        (
+            {
+                "analysis_type": "comparison",
+                "comparison_type": "yearly"
+            },
+            "yearly_comparison"
+        ),
+        (
+            {
+                "analysis_type": "comparison",
+                "comparison_type": "quarterly"
+            },
+            "quarterly_comparison"
+        ),
+        (
+            {"analysis_type": "full_report", "month": 11},
+            [
+                "category_analysis",
+                "largest_expense",
+                "monthly_comparison"
+            ]
+        ),
     ],
 )
-
-def test_route_request(analysis_type, expected):
-    state = {"analysis_type": analysis_type, "month": 11}
+def test_route_request(state, expected):
     result = expense_graph.route_request(state)
     assert result == expected
 
@@ -132,7 +177,12 @@ def test_full_report_graph(monkeypatch):
         "final_report": None,
         "user_question": "Give me a complete expense report for November 2026.",
         "analysis_type": None,
-        "category": None
+        "category": None,
+        "yearly_comparison": None,
+        "comparison_type": None,
+        "current_quarter": None,
+        "previous_quarter": None,
+        "quarterly_comparison": None
     }
 
     def mock_get_monthly_category_totals(month, year):
@@ -199,7 +249,12 @@ def test_individual_graph_routes(question, expected_type, expected_text):
         "final_report": None,
         "user_question": question,
         "analysis_type": None,
-        "category": None
+        "category": None,
+        "yearly_comparison": None,
+        "comparison_type": None,
+        "current_quarter": None,
+        "previous_quarter": None,
+        "quarterly_comparison": None
     }
     result = expense_graph.graph.invoke(initial_state)
     assert result["analysis_type"] == expected_type
@@ -262,10 +317,15 @@ def _category_analysis_state(month, year, category):
         "category_totals": None,
         "largest_expense": None,
         "monthly_comparison": None,
+        "yearly_comparison": None,
+        "quarterly_comparison": None,
         "final_report": None,
         "user_question": "",
         "analysis_type": "category",
-        "category": category
+        "category": category,
+        "comparison_type": None,
+        "current_quarter": None,
+        "previous_quarter": None
     }
 
 def test_category_analysis_named_category_monthly_total(monkeypatch):

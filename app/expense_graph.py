@@ -15,11 +15,17 @@ class ExpenseAnalysisState(TypedDict):
     category_totals: Optional[Any]
     largest_expense: Optional[Any]
     monthly_comparison: Optional[str]
+    yearly_comparison: Optional[str]
+    quarterly_comparison: Optional[str]
 
     final_report: Optional[str]
     user_question: str
     analysis_type: ExpenseIntent | None
     category: str | None
+    comparison_type: str | None
+
+    current_quarter: int | None
+    previous_quarter: int | None
 
 
 def category_analysis_node(state: ExpenseAnalysisState):
@@ -74,10 +80,25 @@ def monthly_comparison_node(state: ExpenseAnalysisState):
         result = expense_service.compare_monthly_expenses(past_month, past_year, cur_month, cur_year)
     return {"monthly_comparison": result}
 
+def yearly_comparison_node(state: ExpenseAnalysisState):
+    cur_year = state["year"]
+    prev_year = state["previous_year"]
+    result = expense_service.yearly_category_comparison(cur_year, prev_year)
+    return {"yearly_comparison": result}
+
+def quarterly_comparison_node(state: ExpenseAnalysisState):
+    year = state["year"]
+    current_quarter = state["current_quarter"]
+    previous_quarter = state["previous_quarter"]
+    result = expense_service.quarterly_category_comparison(year, current_quarter, previous_quarter)
+
+    return {"quarterly_comparison": result}
 
 def generate_report_node(state: ExpenseAnalysisState):
     largest_expense = state["largest_expense"]
     monthly_comparison = state["monthly_comparison"]
+    yearly_comparison = state["yearly_comparison"]
+    quarterly_comparison = state["quarterly_comparison"]
     category_analysis = state["category_totals"]
     analysis_type = state["analysis_type"]
     # Category formatting
@@ -121,12 +142,27 @@ def generate_report_node(state: ExpenseAnalysisState):
     elif analysis_type == "category":
         report = category_result
     elif analysis_type == "comparison":
-        if isinstance(monthly_comparison, dict):
-            report = format_category_comparison(
-                monthly_comparison, state
-            )
+
+        if state["comparison_type"] == "monthly":
+            if isinstance(monthly_comparison, dict):
+                report = format_category_comparison(monthly_comparison, state)
+            else:
+                report = monthly_comparison or "No comparison available."
+
+        elif state["comparison_type"] == "yearly":
+            if yearly_comparison:
+                report = format_yearly_comparison(yearly_comparison, state)
+            else:
+                report = "No yearly comparison available."
+
+        elif state["comparison_type"] == "quarterly":
+            if quarterly_comparison:
+                report = format_quarterly_comparison(quarterly_comparison, state)
+            else:
+                report = "No quarterly comparison available."
+
         else:
-            report = monthly_comparison or "No comparison available."
+            report = "Unsupported comparison type."
     else:
         report = (
             f"{category_result}\n\n"
@@ -139,11 +175,14 @@ def classify_request(state: ExpenseAnalysisState):
     request = parse_expense_request(state["user_question"])
     return {
         "analysis_type": request.analysis_type,
+        "comparison_type": request.comparison_type,
         "category": request.category,
         "month": request.month,
         "year": request.year,
         "previous_month": request.previous_month,
-        "previous_year": request.previous_year
+        "previous_year": request.previous_year,
+        "current_quarter": request.current_quarter,
+        "previous_quarter": request.previous_quarter        
     }
 
 def route_request(state: ExpenseAnalysisState):
@@ -153,7 +192,13 @@ def route_request(state: ExpenseAnalysisState):
     elif analysis_type == "largest_expense":
         return "largest_expense"
     elif analysis_type == "comparison":
-        return "monthly_comparison"
+        comparison_type = state["comparison_type"]
+        if comparison_type == "monthly":
+            return "monthly_comparison"
+        elif comparison_type == "yearly":
+            return "yearly_comparison"
+        elif comparison_type == "quarterly":
+            return "quarterly_comparison"
     elif analysis_type == "full_report":
         if state["month"] is not None:
             return [
@@ -169,7 +214,6 @@ def route_request(state: ExpenseAnalysisState):
     return "full_report"
 
 def format_category_comparison(result, state):
-
     previous = result["previous_total"]
     current = result["current_total"]
 
@@ -185,7 +229,7 @@ def format_category_comparison(result, state):
         ) * 100
 
         percentage_change = f"{change:+.2f}%"
-
+    
     return (
         f"Category: {result['category']}\n\n"
         f"Previous month: ${previous_amount:,.2f} "
@@ -195,22 +239,114 @@ def format_category_comparison(result, state):
         f"Percentage change: {percentage_change}"
     )
 
+def format_yearly_comparison(result, state):
+    summary = result["yearly_summary"]
+    categories = result["categories"]
+
+    current_year = state["year"]
+    previous_year = state["previous_year"]
+
+    report = (
+        f"Yearly Expense Comparison\n"
+        f"{current_year}: ${summary[current_year] / 100:,.2f}\n"
+        f"{previous_year}: ${summary[previous_year] / 100:,.2f}\n"
+        f"Difference: ${summary['difference'] / 100:,.2f}\n"
+        f"Change: {summary['percentage']:.2f}%\n"
+        f"Trend: {summary['trend']}\n\n"
+        f"Category Comparisons:\n"
+    )
+
+    for category, values in categories.items():
+        current = values.get(current_year, 0)
+        previous = values.get(previous_year, 0)
+
+        percentage = values["percentage"]
+        if isinstance(percentage, (int, float)):
+            percentage = f"{percentage:+.2f}%"
+
+        report += (
+            f"{category}: "
+            f"${previous / 100:,.2f} -> "
+            f"${current / 100:,.2f} "
+            f"({percentage}, {values['trend']})\n"
+        )
+
+    return report
+
+def format_quarterly_comparison(result, state):
+    summary = result["quarterly_summary"]
+    categories = result["categories"]
+
+    current_quarter = state["current_quarter"]
+    previous_quarter = state["previous_quarter"]
+
+    current_label = current_quarter
+    previous_label = previous_quarter
+
+    current_total = summary[current_label]
+    previous_total = summary[previous_label]
+
+    percentage = summary["percentage"]
+    percentage_text = (
+        f"{percentage:+.2f}%"
+        if isinstance(percentage, (int, float))
+        else str(percentage)
+    )
+
+    report = (
+        f"Quarterly Expense Comparison ({summary['year']})\n"
+        f"{current_label}: ${current_total / 100:,.2f}\n"
+        f"{previous_label}: ${previous_total / 100:,.2f}\n"
+        f"Difference: ${summary['difference'] / 100:,.2f}\n"
+        f"Change: {percentage_text}\n"
+        f"Trend: {summary['trend']}\n\n"
+        f"Category Comparisons:\n"
+    )
+
+    for category, values in categories.items():
+        current = values.get(current_quarter, 0)
+        previous = values.get(previous_quarter, 0)
+
+        percentage = values["percentage"]
+        if isinstance(percentage, (int, float)):
+            percentage = f"{percentage:+.2f}%"
+
+        report += (
+            f"{category}: "
+            f"${previous / 100:,.2f} -> "
+            f"${current / 100:,.2f} "
+            f"({percentage}, {values['trend']})\n"
+        )
+
+    return report
+
 # Build Graph
 builder = StateGraph(ExpenseAnalysisState)
 builder.add_node("classify_request", classify_request)
 builder.add_node("category_analysis", category_analysis_node)
 builder.add_node("largest_expense", largest_expense_node)
 builder.add_node("monthly_comparison", monthly_comparison_node)
+builder.add_node("yearly_comparison", yearly_comparison_node)
+builder.add_node("quarterly_comparison", quarterly_comparison_node)
 builder.add_node("generate_report", generate_report_node)
 builder.add_conditional_edges(
     "classify_request",
-    route_request
+    route_request,
+    {
+        "category_analysis": "category_analysis",
+        "largest_expense": "largest_expense",
+        "monthly_comparison": "monthly_comparison",
+        "yearly_comparison": "yearly_comparison",
+        "quarterly_comparison": "quarterly_comparison",
+        "full_report": "generate_report"
+    }
 )
 builder.add_edge(START, "classify_request")
 builder.add_edge("category_analysis", "generate_report")
 builder.add_edge("largest_expense", "generate_report")
 builder.add_edge("monthly_comparison", "generate_report")
-
+builder.add_edge("yearly_comparison", "generate_report")
+builder.add_edge("quarterly_comparison", "generate_report")
 builder.add_edge("generate_report", END)
 graph = builder.compile()
 
@@ -228,9 +364,14 @@ if __name__ == "__main__":
         "largest_expense": None,
         "monthly_comparison": None,
         "final_report": None,
-        "user_question": "My expenses this year?",
+        "user_question": "Compare 2026 and 2025",
         "analysis_type": None,
-        "category": None
+        "category": None,
+        "comparison_type": None,
+        "current_quarter": None,
+        "previous_quarter": None,
+        "yearly_comparison": None,
+        "quarterly_comparison": None
     }
 
     result = graph.invoke(initial_state)
