@@ -164,5 +164,5 @@ def test_yearly_comparison_empty_years(db_session):
     assert summary[2025] == 0
     assert summary["difference"] == 0
     assert summary["percentage"] is None
-    assert summary["trend"] == "N/A no expenses in previous year"
+    assert summary["trend"] == "N/A no expenses in previous yearly"
     assert result["categories"] == {}

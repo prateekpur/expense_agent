@@ -331,79 +331,25 @@ def get_yearly_largest_expense(year: int):
         return expense
 
 def yearly_category_comparison(cur_year: int, prev_year: int):
-    categories1 = get_yearly_category_totals(cur_year)
-    categories2 = get_yearly_category_totals(prev_year)
-    current = {
-        "categories": {cat[0]: cat[1] for cat in categories1},
-        "total_spending": sum(cat[1] for cat in categories1)
-    }    
-    previous = {
-        "categories": {cat[0]: cat[1] for cat in categories2},
-        "total_spending": sum(cat[1] for cat in categories2)
-    }    
-    all_categories = set(current["categories"]) | set(previous["categories"])
-    result = {}
-    for cat in all_categories:
-        current_total = current["categories"].get(cat, 0)
-        previous_total = previous["categories"].get(cat, 0)
-        percentage = None
-        if previous_total != 0:
-            percentage = (current_total - previous_total) * 100 / previous_total
-        if percentage is None:
-            trend = "New expense category"
-            percentage = "N/A (new category)"
-        elif percentage == 0:
-            trend = "No change"
-        elif percentage > 0:
-            trend = "Increased"
-        else:
-            trend = "Decreased"
-        result[cat] = {
-            cur_year: current_total,
-            prev_year: previous_total,
-            "difference": current_total - previous_total,
-            "percentage": percentage,
-            "trend": trend
-        }
-    sorted_expenses = dict(sorted(result.items(), key=lambda item: item[1][cur_year], reverse=True))
-    print("Total Expenses : first : " , current["total_spending"] , " Previous : ", previous["total_spending"])
-    yearly_summary = dict()
-    yearly_summary[cur_year] = current["total_spending"]
-    yearly_summary[prev_year] = previous["total_spending"]
-    yearly_summary["difference"] = current["total_spending"] - previous["total_spending"]
-    percentage = None
-    if previous["total_spending"] != 0 :
-        percentage = (current["total_spending"] - previous["total_spending"]) * 100 / previous["total_spending"]
-    yearly_summary["percentage"] = percentage
-    trend = None
-    if percentage is None:
-        trend = "N/A no expenses in previous year"
-    elif percentage == 0:
-        trend = "No change"
-    elif percentage < 0:
-        trend = "Decrease"
-    else:
-        trend = "Increase"
-    yearly_summary["trend"] = trend
-    result = {}
-    result["yearly_summary"] = yearly_summary
-    result["categories"] = sorted_expenses
-    return result
+    return compare_category_expenses(cur_year, cur_year, prev_year, get_yearly_category_totals, "yearly")
 
 def quarterly_category_comparison(cur_year: int, quarter1: int, quarter2: int):
-    categories1 = get_quarterly_category_totals(cur_year, quarter1)
-    #print(categories1)
-    categories2 = get_quarterly_category_totals(cur_year, quarter2)
-    #print("Second category \n")
-    #print(categories2)
-    current = {
-        "categories": {cat[0]: cat[1] for cat in categories1},
+    return compare_category_expenses(cur_year, quarter1, quarter2, get_quarterly_category_totals, "quarterly")
+
+def compare_category_expenses(cur_year: int, current_period: int, previous_period: int, get_category_totals, comparison_type: str):
+    categories1 = get_category_totals(cur_year, current_period) \
+        if comparison_type == "quarterly" \
+        else get_category_totals(current_period)
+    categories2 = get_category_totals(cur_year, previous_period) \
+        if comparison_type == "quarterly" \
+        else get_category_totals(previous_period)
+
+    current = {"categories": {cat[0]: cat[1] for cat in categories1},
         "total_spending": sum(cat[1] for cat in categories1)
-    }    
-    previous = {
-        "categories": {cat[0]: cat[1] for cat in categories2},
+    }
+    previous = {"categories": {cat[0]: cat[1] for cat in categories2},
         "total_spending": sum(cat[1] for cat in categories2)
-    }    
+    }
     all_categories = set(current["categories"]) | set(previous["categories"])
     result = {}
     for cat in all_categories:
@@ -411,7 +357,7 @@ def quarterly_category_comparison(cur_year: int, quarter1: int, quarter2: int):
         previous_total = previous["categories"].get(cat, 0)
         percentage = None
         if previous_total != 0:
-            percentage = (current_total - previous_total) * 100 / previous_total
+            percentage = ((current_total - previous_total) * 100 / previous_total)
         if percentage is None:
             trend = "New expense category"
             percentage = "N/A (new category)"
@@ -421,39 +367,39 @@ def quarterly_category_comparison(cur_year: int, quarter1: int, quarter2: int):
             trend = "Increased"
         else:
             trend = "Decreased"
-        result[cat] = {
-            quarter1: current_total,
-            quarter2: previous_total,
-            "difference": current_total - previous_total,
-            "percentage": percentage,
-            "trend": trend
-        }
-    #print("Result : ", result)
-    sorted_expenses = dict(sorted(result.items(), key=lambda item: item[1][quarter1], reverse=True))
-    current_quarter_name = "Q" + str(quarter1)
-    prev_quarter_name = "Q" + str(quarter2)
-    yearly_summary = dict()
-    yearly_summary["year"] = cur_year
-    yearly_summary["current_quarter"] = current_quarter_name
-    yearly_summary["previous_quarter"] = prev_quarter_name
-    yearly_summary[quarter1] = current["total_spending"]
-    yearly_summary[quarter2] = previous["total_spending"]
-    yearly_summary["difference"] = current["total_spending"] - previous["total_spending"]
+        result[cat] = {current_period: current_total, previous_period: previous_total, "difference": current_total - previous_total,
+            "percentage": percentage, "trend": trend}
+    sorted_expenses = dict(
+        sorted(result.items(), key=lambda item: item[1][current_period], reverse=True)
+    )
+    # Overall comparison
+    current_total = current["total_spending"]
+    previous_total = previous["total_spending"]
+    difference = current_total - previous_total
     percentage = None
-    if previous["total_spending"] != 0 :
-        percentage = (current["total_spending"] - previous["total_spending"]) * 100 / previous["total_spending"]
-    yearly_summary["percentage"] = percentage
-    trend = None
+    if previous_total != 0:
+        percentage = difference * 100 / previous_total
     if percentage is None:
-        trend = "N/A no expenses in previous quarter"
+        trend = f"N/A no expenses in previous {comparison_type}"
     elif percentage == 0:
         trend = "No change"
     elif percentage < 0:
         trend = "Decrease"
     else:
         trend = "Increase"
-    yearly_summary["trend"] = trend
-    result = {}
-    result["quarterly_summary"] = yearly_summary
-    result["categories"] = sorted_expenses
-    return result
+    summary = {current_period: current_total,
+        previous_period: previous_total,
+        "difference": difference,
+        "percentage": percentage,
+        "trend": trend}
+    if comparison_type == "yearly":
+        summary["year"] = current_period
+        summary["previous_year"] = previous_period
+        response = {"yearly_summary": summary}
+    else:
+        summary["year"] = cur_year
+        summary["current_quarter"] = f"Q{current_period}"
+        summary["previous_quarter"] = f"Q{previous_period}"
+        response = {"quarterly_summary": summary}
+    response["categories"] = sorted_expenses
+    return response
