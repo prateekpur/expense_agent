@@ -505,6 +505,8 @@ def get_quarterly_largest_expense(year: int, quarter: int):
             .where(Expense.expense_date >= start_date).where(Expense.expense_date < end_date)
             .first()
         )
+        if expense is None:
+            return None
         return {"largest_expense": {"amount_cents": expense.amount_cents, "category": expense.category, "description": expense.description, "expense_date": expense.expense_date}}
 
 def get_quarterly_expense_summary(year, quarter):
@@ -512,11 +514,16 @@ def get_quarterly_expense_summary(year, quarter):
     monthly = get_quarterly_monthly_totals(year, quarter)
     categories = get_quarterly_category_total_for_summary(year, quarter)
     largest = get_quarterly_largest_expense(year, quarter)
-    return {
+    result = {
         "year": year,
         "quarter": f"Q{quarter}",
-        "summary": summary,
-        "monthly_breakdown": monthly,
-        "category_breakdown": categories,
-        "largest_expense": largest
+        "summary": summary["summary"],
+        "monthly_breakdown": monthly["monthly_breakdown"],
+        "category_breakdown": categories["category_breakdown"],
     }
+    if largest is not None:
+        if "largest_expense" in largest:
+            largest_expense = largest.get("largest_expense")
+            if largest_expense is not None:
+                result["largest_expense"] = largest_expense
+    return result

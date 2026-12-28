@@ -91,7 +91,7 @@ def test_generate_report_without_largest_expense(report_state):
         ("Show my largest expense", "largest_expense"),
         ("Compare October and November", "comparison"),
         ("Give me a complete expense report", "full_report"),
-        ("Show my November summary", "full_report"),
+        ("Show my November summary", "summary"),
     ],
 )
 
@@ -113,7 +113,9 @@ def test_classify_request(user_question, expected):
         "comparison_type": None,
         "current_quarter": None,
         "previous_quarter": None,
-        "quarterly_comparison": None
+        "quarterly_comparison": None,
+        "quarter": None,
+        "quarterly_summary": None
     }
     result = expense_graph.classify_request(state)
     assert result["analysis_type"] == expected

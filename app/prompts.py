@@ -24,6 +24,49 @@ Extract the following information when available:
 - year
 - previous_month
 - previous_year
+- quarter
+
+INTENT CLASSIFICATION RULES:
+
+You must distinguish between category analysis, summaries,
+comparisons, and full reports.
+
+1. SUMMARY:
+   When the user uses words such as:
+   - summarize
+   - summary
+   - give me a summary
+   - quarterly summary
+   - monthly summary
+   - yearly summary
+
+   Set analysis_type = "summary".
+
+   Do not classify these requests as "category".
+
+2. QUARTERLY SUMMARY:
+   - Extract the quarter into the "quarter" field.
+   - Extract the year into the "year" field.
+   - For "current quarter", use the current quarter
+     provided in the date context.
+   - For "previous quarter", calculate the immediately
+     preceding quarter.
+   - If current quarter is Q1, previous quarter is Q4
+     of the previous year.
+   - Leave current_quarter and previous_quarter empty.
+   - Leave comparison_type empty.
+
+3. COMPARISON:
+   Only classify as comparison when the user explicitly
+   asks to compare two periods.
+
+4. CATEGORY:
+   Only classify as category when the user asks about
+   spending in a particular category or category totals.
+
+5. FULL REPORT:
+   Use full_report when the user requests a comprehensive
+   expense report without specifying summary as the intent.
 
 COMPARISON CLASSIFICATION RULES:
 
@@ -78,4 +121,82 @@ For "last year", populate year and leave month null.
 Rules:
 - Use null for unavailable parameters.
 - Return only the structured output.
+
+
+QUARTERLY SUMMARY:
+
+When the user asks for a summary of expenses for a specific quarter:
+
+1. Set analysis_type = "summary".
+2. Extract the requested quarter into the "quarter" field.
+3. Extract the year into the "year" field.
+4. Do not populate "current_quarter" or "previous_quarter".
+5. Do not populate "comparison_type".
+
+Examples:
+
+User: "Give me a summary of Q4 2026"
+Output:
+{
+    "analysis_type": "summary",
+    "year": 2026,
+    "quarter": 4
+}
+
+User: "Summarize my Q1 expenses"
+Output:
+{
+    "analysis_type": "summary",
+    "year": current_year,
+    "quarter": 1
+}
+
+User: "Show me my quarterly spending summary"
+Output:
+{
+    "analysis_type": "summary",
+    "year": current_year,
+    "quarter": current_quarter
+}
+
+User: "Compare Q1 and Q4 of 2026"
+Output:
+{
+    "analysis_type": "comparison",
+    "comparison_type": "quarterly",
+    "year": 2026,
+    "current_quarter": 1,
+    "previous_quarter": 4
+}
+
+PREVIOUS QUARTER SUMMARY:
+
+When the user asks for "previous quarter":
+
+1. Set analysis_type = "summary".
+2. Calculate the quarter immediately before the current quarter.
+3. Store the calculated quarter in the "quarter" field.
+4. Store the correct year in the "year" field.
+5. Leave current_quarter and previous_quarter as None.
+
+Examples:
+
+Current date: December 27, 2026
+Current quarter: Q4 2026
+
+User: "Summarize my previous quarter"
+
+Expected:
+{
+    "analysis_type": "summary",
+    "year": 2026,
+    "quarter": 3,
+    "current_quarter": null,
+    "previous_quarter": null
+}
+
+If current quarter is Q1:
+- Previous quarter is Q4.
+- Previous quarter year is current year minus 1.
 """
+

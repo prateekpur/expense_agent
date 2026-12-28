@@ -1,4 +1,6 @@
 from typing import TypedDict, Optional, Any, Literal
+
+from pydantic import Field
 from app import expense_service
 from langgraph.graph import StateGraph, START, END
 from app.schemas import ExpenseIntent
@@ -8,15 +10,16 @@ from app.expense_request_parser import parse_expense_request
 class ExpenseAnalysisState(TypedDict):
     month: int
     year: int
-    previous_month: int
-    previous_year: int
+    previous_month: int | None
+    previous_year: int | None
 
     monthly_summary: Optional[Any]
     category_totals: Optional[Any]
     largest_expense: Optional[Any]
     monthly_comparison: Optional[str]
     yearly_comparison: Optional[str]
-    quarterly_comparison: Optional[str]
+    quarterly_comparison: Optional[Any]
+    quarterly_summary: Optional[Any]
 
     final_report: Optional[str]
     user_question: str
@@ -26,7 +29,7 @@ class ExpenseAnalysisState(TypedDict):
 
     current_quarter: int | None
     previous_quarter: int | None
-
+    quarter: int | None
 
 def category_analysis_node(state: ExpenseAnalysisState):
     month = state["month"]
@@ -94,11 +97,22 @@ def quarterly_comparison_node(state: ExpenseAnalysisState):
 
     return {"quarterly_comparison": result}
 
+def quarterly_summary_node(state: ExpenseAnalysisState):
+    year = state["year"]
+    quarter = state["quarter"]
+    print("Executing quarterly summary node")
+    print(f"Year: {year}, Quarter: {quarter}")
+    if year is None or quarter is None:
+        raise ValueError("Year and quarter are required for quarterly summary")
+    result = expense_service.get_quarterly_expense_summary(year, quarter)
+    return {"quarterly_summary": result}
+
 def generate_report_node(state: ExpenseAnalysisState):
     largest_expense = state["largest_expense"]
     monthly_comparison = state["monthly_comparison"]
     yearly_comparison = state["yearly_comparison"]
     quarterly_comparison = state["quarterly_comparison"]
+    quarterly_summary = state.get("quarterly_summary")
     category_analysis = state["category_totals"]
     analysis_type = state["analysis_type"]
     # Category formatting
@@ -141,8 +155,10 @@ def generate_report_node(state: ExpenseAnalysisState):
         report = largest_expense_result
     elif analysis_type == "category":
         report = category_result
-    elif analysis_type == "comparison":
+    elif analysis_type == "summary":
+        report = format_quarterly_summary(quarterly_summary)
 
+    elif analysis_type == "comparison":
         if state["comparison_type"] == "monthly":
             if isinstance(monthly_comparison, dict):
                 report = format_category_comparison(monthly_comparison, state)
@@ -182,7 +198,8 @@ def classify_request(state: ExpenseAnalysisState):
         "previous_month": request.previous_month,
         "previous_year": request.previous_year,
         "current_quarter": request.current_quarter,
-        "previous_quarter": request.previous_quarter        
+        "previous_quarter": request.previous_quarter ,
+        "quarter": request.quarter       
     }
 
 def route_request(state: ExpenseAnalysisState):
@@ -211,6 +228,8 @@ def route_request(state: ExpenseAnalysisState):
             "category_analysis",
             "largest_expense"
         ]
+    elif analysis_type == "summary":
+        return "quarterly_summary_node"
     return "full_report"
 
 def format_category_comparison(result, state):
@@ -320,6 +339,55 @@ def format_quarterly_comparison(result, state):
 
     return report
 
+def format_quarterly_summary(result):
+    if not result:
+        return "No quarterly summary available."
+    summary = result["summary"]
+    monthly = result["monthly_breakdown"]
+    categories = result["category_breakdown"]
+    largest = None
+    if "largest_expense" in result:
+        largest = result["largest_expense"]
+    report = (
+        f"Quarterly Expense Summary: "
+        f"{result['quarter']} {result['year']}\n\n"
+        f"Overall Summary\n"
+        f"Total spending: "
+        f"${summary['total_amount_cents'] / 100:,.2f}\n"
+        f"Total transactions: "
+        f"{summary['expense_count']}\n"
+        f"Average monthly spending: "
+        f"${summary['average_monthly_spending_cents'] / 100:,.2f}\n"
+        f"Average expense: "
+        f"${summary['average_expense_cents'] / 100:,.2f}\n\n"
+        f"Monthly Breakdown\n"
+    )
+    for month, values in monthly.items():
+        report += (
+            f"{month}: "
+            f"${values['total_amount_cents'] / 100:,.2f} "
+            f"({values['expense_count']} transactions)\n"
+        )
+    report += "\nCategory Breakdown\n"
+    for category, values in categories.items():
+        report += (
+            f"{category}: "
+            f"${values['total_amount_cents'] / 100:,.2f} "
+            f"({values['percentage']}%, "
+            f"{values['expense_count']} transactions)\n"
+        )
+    if largest:
+        report += (
+            "\nLargest Expense\n"
+            f"Amount: ${largest['amount_cents'] / 100:,.2f}\n"
+            f"Category: {largest['category']}\n"
+            f"Description: {largest['description']}\n"
+            f"Date: {largest['expense_date']}\n"
+        )
+    else:
+        report += "\nLargest Expense\nNo expenses recorded.\n"
+    return report
+
 # Build Graph
 builder = StateGraph(ExpenseAnalysisState)
 builder.add_node("classify_request", classify_request)
@@ -328,6 +396,7 @@ builder.add_node("largest_expense", largest_expense_node)
 builder.add_node("monthly_comparison", monthly_comparison_node)
 builder.add_node("yearly_comparison", yearly_comparison_node)
 builder.add_node("quarterly_comparison", quarterly_comparison_node)
+builder.add_node("quarterly_summary_node", quarterly_summary_node)
 builder.add_node("generate_report", generate_report_node)
 builder.add_conditional_edges(
     "classify_request",
@@ -338,6 +407,7 @@ builder.add_conditional_edges(
         "monthly_comparison": "monthly_comparison",
         "yearly_comparison": "yearly_comparison",
         "quarterly_comparison": "quarterly_comparison",
+        "quarterly_summary_node": "quarterly_summary_node",
         "full_report": "generate_report"
     }
 )
@@ -347,6 +417,7 @@ builder.add_edge("largest_expense", "generate_report")
 builder.add_edge("monthly_comparison", "generate_report")
 builder.add_edge("yearly_comparison", "generate_report")
 builder.add_edge("quarterly_comparison", "generate_report")
+builder.add_edge("quarterly_summary_node", "generate_report")
 builder.add_edge("generate_report", END)
 graph = builder.compile()
 
@@ -364,14 +435,16 @@ if __name__ == "__main__":
         "largest_expense": None,
         "monthly_comparison": None,
         "final_report": None,
-        "user_question": "Compare 2026 and 2025",
+        "user_question": "Summarize Q2 2024 expenses",
         "analysis_type": None,
         "category": None,
         "comparison_type": None,
         "current_quarter": None,
         "previous_quarter": None,
         "yearly_comparison": None,
-        "quarterly_comparison": None
+        "quarterly_comparison": None,
+        "quarterly_summary": None,
+        "quarter": None
     }
 
     result = graph.invoke(initial_state)

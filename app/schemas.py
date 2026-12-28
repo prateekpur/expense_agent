@@ -5,7 +5,8 @@ ExpenseIntent = Literal[
     "category",
     "largest_expense",
     "comparison",
-    "full_report"
+    "full_report",
+    "summary"
 ]
 
 
@@ -23,3 +24,4 @@ class ExpenseRequest(BaseModel):
     previous_year: Optional[int] = None
     current_quarter: Optional[int] = Field(default=None, ge=1, le=4)
     previous_quarter: Optional[int] = Field(default=None, ge=1, le=4)
+    quarter: Optional[int] = Field(default=None, ge=1, le=4)
